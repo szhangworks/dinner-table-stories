@@ -135,16 +135,16 @@ function light(id) {
 function open_(o) { fromRect = o.el.getBoundingClientRect(); go(o.dish, o.id); }
 
 /* Finger: touching lights, dragging moves, tapping a lit document opens it.
-   Mouse: hover lights, drag moves, double-click opens. */
+   Mouse: hover lights, drag moves, two clicks open, fast or slow. */
 let lastUp = -1e4;
 addEventListener('pointerup', () => { lastUp = performance.now(); }, true);
 const byKey = ev => ev.detail === 0 && performance.now() - lastUp > 700;       // keyboard or screen reader
-let lastTap = { id: null, t: 0 }, holding = null;
+let clicked = null, holding = null;
 function hold(o) {
   const e = o.el;
   let start = null, dragged = false, wasLit = false;
   e.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse' && !holding) light(o.id); });
-  e.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !holding) light(null); });
+  e.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !holding) { light(null); clicked = null; } });
   e.addEventListener('pointerdown', ev => {
     if (ev.button || holding) return;
     e.setPointerCapture(ev.pointerId);
@@ -155,7 +155,7 @@ function hold(o) {
   e.addEventListener('pointermove', ev => {
     if (!start) return;
     const dx = ev.clientX - start.px, dy = ev.clientY - start.py;
-    if (!dragged && Math.hypot(dx, dy) < (ev.pointerType === 'mouse' ? 4 : 9)) return;
+    if (!dragged && Math.hypot(dx, dy) < (ev.pointerType === 'mouse' ? 5 : 14)) return;
     if (!dragged) { dragged = true; e.classList.add('held'); e.style.zIndex = ++top_; }
     move(o, start.x + dx, start.y + dy);
   });
@@ -163,14 +163,15 @@ function hold(o) {
     if (!start) return;
     start = null; holding = null;
     e.classList.remove('held');
-    if (dragged || ev.type !== 'pointerup') { lastTap.id = null; return; }
+    if (dragged || ev.type !== 'pointerup') { clicked = null; return; }
     if (ev.pointerType === 'mouse') {
-      if (lastTap.id === o.id && ev.timeStamp - lastTap.t < 500) { lastTap.id = null; open_(o); }
-      else lastTap = { id: o.id, t: ev.timeStamp };
+      if (clicked === o.id) { clicked = null; open_(o); }
+      else clicked = o.id;
     } else if (wasLit) open_(o);
   };
   e.addEventListener('pointerup', end);
   e.addEventListener('pointercancel', end);
+  e.addEventListener('lostpointercapture', end);
   e.addEventListener('click', ev => { if (byKey(ev)) open_(o); });
   e.addEventListener('focus', () => { if (e.matches(':focus-visible')) light(o.id); });
   e.addEventListener('blur', () => { if (lit === o.id) light(null); });
@@ -183,7 +184,18 @@ $('table').addEventListener('pointerdown', ev => { if (!ev.target.closest('.doc'
 
 /* ---------- opened ---------- */
 const box = $('open');
+
+/* A finger tap also sends a late "click".  When that tap has just changed what is on screen,
+   the click would land on something new, so it is ignored unless a new press started there. */
+let pressed = true, changed = -1e4;
+const screenChanged = () => { pressed = false; changed = performance.now(); };
+addEventListener('pointerdown', () => { pressed = true; }, true);
+addEventListener('click', ev => {
+  if (!pressed && performance.now() - changed < 900) { ev.stopPropagation(); ev.preventDefault(); }
+}, true);
+
 function show(o) {
+  screenChanged();
   box.replaceChildren();
   box.hidden = false; box.scrollTop = 0;
   box.setAttribute('aria-label', o.title);
@@ -312,7 +324,7 @@ function closer(name, o, ratio) {
   z.addEventListener('pointercancel', end);
   z.addEventListener('wheel', ev => { ev.preventDefault(); zoom(s * Math.exp(-ev.deltaY * .002), ev.clientX, ev.clientY); }, { passive: false });
   z.addEventListener('click', ev => ev.stopPropagation());
-  shutCloser = () => { shutCloser = null; z.remove(); last?.focus?.({ preventScroll: true }); };
+  shutCloser = () => { screenChanged(); shutCloser = null; z.remove(); last?.focus?.({ preventScroll: true }); };
   x_.onclick = () => shutCloser();
   place(); x_.focus({ preventScroll: true });
 }
