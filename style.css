@@ -1,0 +1,86 @@
+/* Palette: #E5A84B #A13D2E #F7F3CE #595122 #F3B250 #9F9C59 #5F322C */
+* { box-sizing: border-box; margin: 0 }
+html, body { height: 100% }
+body { background: #5F322C url(img/table.webp) center / cover fixed; color: #2c1512; font-family: 'Courier Prime', 'Courier New', monospace }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent }
+:focus-visible { outline: 3px solid #F3B250; outline-offset: 5px }
+
+#table { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none }
+
+/* ---- dishes ---- */
+.dish { position: absolute; left: 0; top: 0; border-radius: 50%; transition: transform .9s cubic-bezier(.5, 0, .15, 1), visibility .9s }
+.dish .shade { position: absolute; left: -15.5%; top: -4.5%; width: 120%; pointer-events: none }
+.dish .food { display: block; position: relative; width: 100%; animation: turn 7s ease-in-out infinite alternate }
+.dish.away { visibility: hidden }
+@keyframes turn { from { transform: rotate(-3deg) } to { transform: rotate(3deg) } }
+
+/* ---- documents ---- */
+.doc { position: absolute; left: 0; top: 0; touch-action: none; cursor: grab; --away: 0px;
+  transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50% + var(--away))) rotate(var(--turn));
+  transition: transform .9s cubic-bezier(.2, .75, .25, 1) var(--wait, 0s), visibility 0s }
+.doc.down { --away: 115vh; visibility: hidden; transition: transform .6s cubic-bezier(.6, 0, .9, .5), visibility 0s .6s }
+.doc.held { cursor: grabbing; transition: none }
+.doc:focus-visible { outline-offset: 8px }
+.doc .art { transition: filter .35s, transform .35s }
+/* Unrelated: black and white and darker, never see-through. They are objects on a table. */
+.doc.dim .art { filter: grayscale(1) brightness(.45) drop-shadow(-1px 2px 1.5px rgba(16, 5, 3, .5)) drop-shadow(-5px 7px 7px rgba(16, 5, 3, .35)) }
+.doc.lit .art { transform: scale(1.04) }
+
+/* A thing: everything inside is measured in cqw, so it looks the same at every size */
+.art { display: block; position: relative; container-type: inline-size;
+  filter: grayscale(0) brightness(1) drop-shadow(-1px 2px 1.5px rgba(16, 5, 3, .5)) drop-shadow(-5px 7px 7px rgba(16, 5, 3, .35)) }
+.art img { display: block; width: 100%; height: 100%; pointer-events: none }
+.art.heavy, .doc.lit .art, .big .art { filter: grayscale(0) brightness(1) drop-shadow(-1px 2px 2px rgba(16, 5, 3, .5)) drop-shadow(-10px 13px 12px rgba(16, 5, 3, .5)) }
+.doc.dim .art.heavy { filter: grayscale(1) brightness(.45) drop-shadow(-1px 2px 2px rgba(16, 5, 3, .5)) drop-shadow(-10px 13px 12px rgba(16, 5, 3, .5)) }
+.art.book img { box-shadow: -.44cqw .44cqw #8d7748, -.88cqw .88cqw #cdb78a, -1.32cqw 1.32cqw #8d7748, -1.76cqw 1.76cqw #cdb78a, -2.2cqw 2.2cqw #8d7748, -2.64cqw 2.64cqw #cdb78a, -3.08cqw 3.08cqw #8d7748, -3.52cqw 3.52cqw #cdb78a }
+.art.pamphlet img { box-shadow: .37cqw .29cqw #a89c80, .74cqw .58cqw #e9dfc4, 1.11cqw .87cqw #a89c80, 1.48cqw 1.16cqw #e9dfc4 }
+.art.pamphlet::before, .art.pamphlet::after { content: ''; position: absolute; z-index: 1; left: 2.5%; top: 22%; width: .8cqw; height: 7.4cqw; background: linear-gradient(90deg, #777, #ddd, #666) }
+.art.pamphlet::after { top: 72% }
+.strip { display: block; height: 100%; padding: 4.6cqw 6.3cqw; background: linear-gradient(100deg, #eadfc3, #f3ead2 40%, #e6d9ba); color: #2a241c; font: 4.5cqw/6.3cqw 'Bookman Old Style', Bookman, Georgia, serif; text-align: left }
+.strip.tall { padding: 12cqw 9cqw; font-size: 10cqw; line-height: 14cqw }
+
+#credits { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 8px; color: #F7F3CE; opacity: .6; font-size: 13px; text-decoration: none; transition: opacity .4s }
+#credits:hover, #credits:focus { opacity: 1 }
+.first #credits { opacity: 0; visibility: hidden }
+
+/* ---- an opened document ---- */
+#open { position: fixed; inset: 0; background: rgba(16, 7, 5, .88); outline: none; overflow: hidden; animation: darken .4s }
+#open[hidden] { display: none }
+@keyframes darken { from { background-color: rgba(16, 7, 5, 0) } }
+@keyframes rise { from { transform: translateY(100vh) } }
+.sheet, .sub, #hand { animation: rise .55s cubic-bezier(.2, .75, .25, 1) }
+.spread { height: 80%; display: flex; align-items: center; justify-content: center; gap: 4vw; padding-top: 2vh }
+.big, .sub { flex: none }
+.big { transform-origin: 0 0 }
+.sheet { flex: none; overflow: auto; overscroll-behavior: contain; padding: clamp(22px, 2.4vw, 60px) clamp(18px, 2vw, 48px) clamp(22px, 2.4vw, 60px) clamp(22px, 2.7vw, 66px);
+  background: linear-gradient(100deg, rgba(120, 95, 40, .05), transparent 35%, rgba(255, 255, 255, .25)), #F7F3CE; box-shadow: -10px 14px 24px rgba(16, 5, 3, .5);
+  font-size: clamp(15px, 1.12vw, 28px); line-height: 1.43; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #9F9C59 transparent }
+.sheet p + p { margin-top: 1.05em }
+a { color: #A13D2E }
+
+#hand { position: absolute; left: 50%; bottom: 0; width: 0; height: 0 }
+.card { position: absolute; transition: transform .25s ease-out }
+.card:focus-visible { outline-width: 2px; outline-offset: 2px }
+.card .art { transition: none }
+
+#shut { position: fixed; z-index: 9; right: 8px; top: 8px; width: 44px; height: 44px; text-align: center; font-size: 30px; line-height: 46px; color: #F7F3CE }
+@media (hover: hover) and (min-width: 700px) { #shut:not(:focus-visible) { opacity: 0; pointer-events: none } }
+
+/* tall screens: one column that scrolls, the hand comes after the text */
+#open.tall { overflow: hidden auto; overscroll-behavior: contain }
+.tall .spread { height: auto; min-height: 76%; flex-direction: column; gap: 34px; padding: 56px 0 30px }
+.tall .sheet { overflow: visible }
+.tall #hand { position: relative; bottom: auto; margin-top: 21vh }
+.tall #shut { background: rgba(16, 7, 5, .75) }
+
+/* ---- credits page ---- */
+.credits { height: auto; padding: 6vh 18px }
+.credits main { max-width: 720px; margin: auto; padding: 48px clamp(22px, 7vw, 60px); background: #F7F3CE; box-shadow: -10px 14px 24px rgba(16, 5, 3, .5); line-height: 1.45; overflow-wrap: anywhere }
+.credits h1 { font-size: 1.3em; margin: 1.4em 0 }
+.credits ul { list-style: none; padding: 0 }
+.credits li { margin-bottom: 1.3em }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}
