@@ -135,16 +135,16 @@ function light(id) {
 function open_(o) { fromRect = o.el.getBoundingClientRect(); go(o.dish, o.id); }
 
 /* Finger: touching lights, dragging moves, tapping a lit document opens it.
-   Mouse: hover lights, drag moves, two clicks open, fast or slow. */
+   Mouse: hover lights, drag moves, one click opens. */
 let lastUp = -1e4;
 addEventListener('pointerup', () => { lastUp = performance.now(); }, true);
 const byKey = ev => ev.detail === 0 && performance.now() - lastUp > 700;       // keyboard or screen reader
-let clicked = null, holding = null;
+let holding = null;
 function hold(o) {
   const e = o.el;
   let start = null, dragged = false, wasLit = false;
   e.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse' && !holding) light(o.id); });
-  e.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !holding) { light(null); clicked = null; } });
+  e.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !holding) light(null); });
   e.addEventListener('pointerdown', ev => {
     if (ev.button || holding) return;
     e.setPointerCapture(ev.pointerId);
@@ -163,11 +163,8 @@ function hold(o) {
     if (!start) return;
     start = null; holding = null;
     e.classList.remove('held');
-    if (dragged || ev.type !== 'pointerup') { clicked = null; return; }
-    if (ev.pointerType === 'mouse') {
-      if (clicked === o.id) { clicked = null; open_(o); }
-      else clicked = o.id;
-    } else if (wasLit) open_(o);
+    if (dragged || ev.type !== 'pointerup') return;
+    if (ev.pointerType === 'mouse' || wasLit) open_(o);
   };
   e.addEventListener('pointerup', end);
   e.addEventListener('pointercancel', end);
@@ -191,7 +188,9 @@ let pressed = true, changed = -1e4;
 const screenChanged = () => { pressed = false; changed = performance.now(); };
 addEventListener('pointerdown', () => { pressed = true; }, true);
 addEventListener('click', ev => {
-  if (!pressed && performance.now() - changed < 900) { ev.stopPropagation(); ev.preventDefault(); }
+  const since = performance.now() - changed;
+  // ... and so is the second half of a double-click, out of habit
+  if ((!pressed && since < 900) || (ev.detail > 1 && since < 600)) { ev.stopPropagation(); ev.preventDefault(); }
 }, true);
 
 function show(o) {
