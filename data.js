@@ -36,7 +36,10 @@ window.TABLE = {
    "width": 225,
    "turn": 5,
    "look": "book",
-   "ratio": 0.5739
+   "ratio": 0.5739,
+   "sharp": [
+    "cantonese-pidgin-english"
+   ]
   },
   {
    "id": "kin-certificate",
@@ -68,7 +71,11 @@ window.TABLE = {
    "width": 400,
    "turn": -1,
    "ratio": 0.6432,
-   "sub": 0.6661
+   "sub": 0.6661,
+   "subAlone": true,
+   "sharp": [
+    "woman-off-to-china-to-study-soy-bean"
+   ]
   },
   {
    "id": "some-reasons-for-chinese-exclusion",
@@ -85,7 +92,11 @@ window.TABLE = {
    "turn": 2,
    "look": "pamphlet",
    "ratio": 0.6401,
-   "sub": 1.3142
+   "sub": 1.3142,
+   "subAlone": false,
+   "sharp": [
+    "some-reasons-for-chinese-exclusion"
+   ]
   }
  ]
 };

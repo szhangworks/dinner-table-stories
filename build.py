@@ -92,6 +92,15 @@ def picture(src, name, sizes):
     return cache[name][1]
 
 
+def sharp(src, name, close):
+    Image.MAX_IMAGE_PIXELS = None
+    with Image.open(src) as im:
+        if max(im.size) <= 1700:
+            return {}
+    close.append(name)
+    return {'-l': 2600}
+
+
 def shade(src, name):
     """The dotted shadow under a dish, made from the dish's own outline."""
     a = Image.open(src).convert('RGBA').getchannel('A').resize((1200, 1200))
@@ -166,6 +175,7 @@ objects, credits = [], []
 for name in chosen:
     props, sections, _ = notes[name]
     c, sid = cfg['objects'].get(name, {}), slug(name)
+    close = []                                          # pictures with an extra sharp copy for looking closely
     size = props.get('size', '').upper()
     back = sections.get('on the back', '')
     o = {'id': sid, 'title': name, 'size': size if size in ('S', 'M', 'L') else c.get('sizeIfEmpty', 'M'),
@@ -179,11 +189,16 @@ for name in chosen:
         if c['quote'] not in back:
             warnings.append(f'the sentence on the paper strip is no longer in the note: {name}')
     else:
-        o['ratio'] = picture(ART / c['art'] if 'art' in c else find_image(props['image']), sid, {'': 1600, '-s': 900})
+        src = ART / c['art'] if 'art' in c else find_image(props['image'])
+        o['ratio'] = picture(src, sid, {'': 1600, '-s': 900} | sharp(src, sid, close))
     sub = find_image(props.get('sub-image'))
     if sub:
         art = cfg['subImages'].get(sub.name, {}).get('art')
-        o['sub'] = picture(ART / art if art else sub, sid + '-2', {'': 1400})
+        src = ART / art if art else sub
+        o['sub'] = picture(src, sid + '-2', {'': 1400} | ({} if c.get('keepSubWithText') else sharp(src, sid + '-2', close)))
+        o['subAlone'] = not c.get('keepSubWithText')       # may it fill the screen without the text?
+    if close:
+        o['sharp'] = close
     words = len(re.sub(r'https?://\S+', '', back).split())
     if words > 100:
         warnings.append(f'{words} words, the text scrolls: {name}')

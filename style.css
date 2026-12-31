@@ -1,12 +1,14 @@
 /* Palette: #E5A84B #A13D2E #F7F3CE #595122 #F3B250 #9F9C59 #5F322C */
 * { box-sizing: border-box; margin: 0 }
 html, body { height: 100% }
-body { background: #5F322C url(img/table.webp) center / cover fixed; color: #2c1512; font-family: 'Courier Prime', 'Courier New', monospace }
+html { background: #5F322C; overscroll-behavior: none }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: url(img/table.webp) center / cover }
+body { color: #2c1512; font-family: 'Courier Prime', 'Courier New', monospace }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent }
 :focus-visible { outline: 3px solid #F3B250; outline-offset: 5px }
 
-#table { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none }
+#table { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none }
 
 /* ---- dishes ---- */
 .dish { position: absolute; left: 0; top: 0; border-radius: 50%; transition: transform .9s cubic-bezier(.5, 0, .15, 1), visibility .9s }
@@ -51,28 +53,42 @@ button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highli
 @keyframes rise { from { transform: translateY(100vh) } }
 .sheet, .sub, #hand { animation: rise .55s cubic-bezier(.2, .75, .25, 1) }
 .spread { height: 80%; display: flex; align-items: center; justify-content: center; gap: 4vw; padding-top: 2vh }
-.big, .sub { flex: none }
+.big, .sub { flex: none; cursor: zoom-in }
+div.big, div.sub { cursor: default }
 .big { transform-origin: 0 0 }
 .sheet { flex: none; overflow: auto; overscroll-behavior: contain; padding: clamp(22px, 2.4vw, 60px) clamp(18px, 2vw, 48px) clamp(22px, 2.4vw, 60px) clamp(22px, 2.7vw, 66px);
   background: linear-gradient(100deg, rgba(120, 95, 40, .05), transparent 35%, rgba(255, 255, 255, .25)), #F7F3CE; box-shadow: -10px 14px 24px rgba(16, 5, 3, .5);
-  font-size: clamp(15px, 1.12vw, 28px); line-height: 1.43; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #9F9C59 transparent }
+  font-size: clamp(16px, 1.12vw, 28px); line-height: 1.43; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #9F9C59 transparent }
 .sheet p + p { margin-top: 1.05em }
 a { color: #A13D2E }
 
-#hand { position: absolute; left: 50%; bottom: 0; width: 0; height: 0 }
+#open { touch-action: none; -webkit-touch-callout: none }
+.spread img { -webkit-user-select: none; user-select: none }
+.sheet { touch-action: none }
+.sheet.long { touch-action: pan-y }
+#hand { user-select: none; -webkit-user-select: none; position: absolute; left: 50%; bottom: 0; width: 0; height: 0 }
 .card { position: absolute; transition: transform .25s ease-out }
 .card:focus-visible { outline-width: 2px; outline-offset: 2px }
 .card .art { transition: none }
 
-#shut { position: fixed; z-index: 9; right: 8px; top: 8px; width: 44px; height: 44px; text-align: center; font-size: 30px; line-height: 46px; color: #F7F3CE }
-@media (hover: hover) and (min-width: 700px) { #shut:not(:focus-visible) { opacity: 0; pointer-events: none } }
+#open .shut { position: fixed; z-index: 9; right: 8px; top: 8px; width: 44px; height: 44px; text-align: center; font-size: 30px; line-height: 46px; color: #F7F3CE }
+@media (hover: hover) and (min-width: 700px) { #open .shut:not(:focus-visible) { opacity: 0; pointer-events: none } }
 
-/* tall screens: one column that scrolls, the hand comes after the text */
-#open.tall { overflow: hidden auto; overscroll-behavior: contain }
+/* look closer */
+#closer { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: rgb(16, 7, 5); touch-action: none; user-select: none; -webkit-user-select: none }
+#closer img { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: grab }
+
+/* upright tablet: pictures on top, text under them, the hand below, all on one screen */
+.upright .spread { height: 86%; flex-wrap: wrap; align-content: center; gap: 2.2vh 4vw; padding-top: 1vh }
+.upright .sheet { order: 3; font-size: 17px; padding: 24px 32px }
+
+/* phone: one column that scrolls, the hand comes after the text */
+#open.tall { touch-action: pan-y; overflow: hidden auto; overscroll-behavior: contain }
 .tall .spread { height: auto; min-height: 76%; flex-direction: column; gap: 34px; padding: 56px 0 30px }
-.tall .sheet { overflow: visible }
+.tall .sheet { overflow: visible; touch-action: pan-y }
+.tall #hand .card { touch-action: pan-y }
 .tall #hand { position: relative; bottom: auto; margin-top: 21vh }
-.tall #shut { background: rgba(16, 7, 5, .75) }
+#open.tall .shut { background: rgba(16, 7, 5, .75) }
 
 /* ---- credits page ---- */
 .credits { height: auto; padding: 6vh 18px }
