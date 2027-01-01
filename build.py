@@ -4,13 +4,15 @@
     python build.py --all   every note that has a picture, for looking at locally
 
 The notes are only read, never changed. Reaches the site: title, size, maker, date, source, Link,
-"On the back", the pictures, and WHICH objects are connected.
-Never reaches the site: the words after a connection, "My notes", any other section, %% comments %%.
+"Label", "Text", "Additional Reading", the pictures, and WHICH objects are connected.
+Never reaches the site: the words after a connection, "My notes", any other section (such as "Image Effect"), %% comments %%.
 """
 import hashlib, html, json, math, re, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageChops, ImageFilter, ImageOps
+
+SHOWN = ('label', 'text', 'additional reading')       # the only sections visitors see
 
 HERE = Path(__file__).resolve().parent
 TABLE = HERE / '../../WhereAreYouFromFrom_obsidian/Table'
@@ -121,6 +123,12 @@ def shade(src, name):
     written.add(f'{name}-shade.webp')
 
 
+def fingerprint(sections):
+    """For pictures made from the words under "Image Effect": tells when those words change."""
+    t = re.sub(r'(?m)^- \[.*', '', sections.get('image effect', ''))
+    return hashlib.md5(' '.join(t.split()).encode()).hexdigest()[:8]
+
+
 def find_image(value):
     m = re.search(r'\[\[([^\]|]+)', value or '')
     if not m:
@@ -150,7 +158,8 @@ for name, (props, sections, _) in notes.items():
         todo.append(f'{name}: {props["source"]}')
     if not ALL and props.get('on_table', '').lower() != 'true':
         continue
-    if not find_image(props.get('image')) and 'quote' not in cfg['objects'].get(name, {}):
+    c = cfg['objects'].get(name, {})
+    if not ('quote' in c or 'madeFrom' in c or find_image(props.get('image'))):
         warnings.append(f'left out, no picture yet: {name}')
         continue
     chosen.append(name)
@@ -177,13 +186,29 @@ for name in chosen:
     c, sid = cfg['objects'].get(name, {}), slug(name)
     close = []                                          # pictures with an extra sharp copy for looking closely
     size = props.get('size', '').upper()
-    back = sections.get('on the back', '')
+    back = sections.get('text', '')
+    if 'text' not in sections:
+        sys.exit(f'STOP, no "## Text" heading in the note: {name}. Do not publish.')
+    if not back:
+        warnings.append(f'no text yet: {name}')
+    label = sections.get('label', '')
+    if re.fullmatch(r'check link\.?', label, re.I):         # a reminder, not a label
+        warnings.append(f'the label only says "{label}", so it is not shown: {name}')
+        label = ''
     o = {'id': sid, 'title': name, 'size': size if size in ('S', 'M', 'L') else c.get('sizeIfEmpty', 'M'),
-         'text': to_html(back), 'links': [slug(n) for n in chosen if (name, n) in pairs],
+         'label': to_html(label), 'text': to_html(back),
+         'reading': to_html(sections.get('additional reading', '')), 'links': [slug(n) for n in chosen if (name, n) in pairs],
          'dish': slug(props['dish']) if props.get('dish') else cfg['dishes'][0]['id']}
     for k in ('x', 'y', 'width', 'turn', 'look', 'quote'):
         if k in c:
             o[k] = c[k]
+    effect = slug(props['effect']) if props.get('effect') else ''
+    if effect and (HERE / 'effects' / f'{effect}.js').exists():
+        o['effect'] = effect
+    elif effect:
+        warnings.append(f'the effect "{props["effect"]}" does not exist yet, shown as normal: {name}')
+    if 'madeFrom' in c and c['madeFrom'] != fingerprint(sections):
+        warnings.append(f'the words on the paper changed in the note, the picture must be made again: {name}')
     if 'quote' in c:
         o['ratio'] = round(600 / 172, 4)
         if c['quote'] not in back:
@@ -242,10 +267,10 @@ def runs(text, n=5):
 public, private = runs('\n'.join(list(notes) + [c.get('quote', '') for c in cfg['objects'].values()])), {}
 for name in chosen:
     props, sections, _ = notes[name]
-    public |= runs(sections.get('on the back', '')) | runs('\n'.join(props.values()))
+    public |= runs('\n'.join(sections.get(k, '') for k in SHOWN)) | runs('\n'.join(props.values()))
     public |= runs(', '.join(props.get(k, '') for k in ('maker', 'date')))
 for name, (props, sections, text) in notes.items():
-    hidden = [text] if name not in chosen else [v for k, v in sections.items() if k != 'on the back']
+    hidden = [text] if name not in chosen else [v for k, v in sections.items() if k not in SHOWN]
     for h in hidden:
         for r in runs(re.sub(r'!?\[\[.*?\]\]', '\n', h)):
             private.setdefault(r, name)

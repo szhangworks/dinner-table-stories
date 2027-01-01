@@ -38,6 +38,14 @@ function art(o, big, card) {
 const setSize = (e, w, h) => { e.style.width = w + 'px'; e.style.height = h + 'px'; };
 const fit = (ratio, w, h) => ratio > w / h ? [w, w / ratio] : [h * ratio, h];
 
+/* A picture that did not arrive (weak connection) is asked for again, up to three times */
+addEventListener('error', ev => {
+  const i = ev.target, n = +(i.dataset?.again || 0);
+  if (i.tagName !== 'IMG' || n > 2) return;
+  i.dataset.again = n + 1;
+  setTimeout(() => { i.src = i.src.split('?')[0] + '?' + (n + 1); }, 400 * 2 ** n);
+}, true);
+
 /* ---------- dishes ---------- */
 for (const d of dishes) {
   d.el = make('button', 'dish', { 'aria-label': d.title });
@@ -179,6 +187,32 @@ function hold(o) {
 }
 $('table').addEventListener('pointerdown', ev => { if (!ev.target.closest('.doc')) light(null); });
 
+/* ---------- special effects ----------
+   One file each in effects/, switched on by `effect: name` in a note.  How to make one: README.md.
+   Anything that goes wrong in an effect only removes the effect; the object then behaves as normal. */
+const effects = {};
+window.effect = (name, parts) => {
+  effects[name] = parts;
+  if (parts.css) { const s = make('style'); s.textContent = parts.css; document.head.append(s); }
+  for (const o of objects) if (o.effect === name) {
+    run(o, 'table', o.el);
+    if (now.obj === o.id) endEffect = run(o, 'open', box.querySelector('.big'));
+  }
+};
+let endEffect = null;
+function run(o, part, holder) {
+  const start = effects[o.effect]?.[part];
+  if (!start || !holder) return null;
+  const layer = make('div', 'effect effect-' + o.effect), stop = new AbortController();
+  let tidy = null;
+  const end = () => { stop.abort(); try { tidy?.(); } catch (e) { console.warn('effect', o.effect, e); } layer.remove(); };
+  holder.append(layer);
+  try { tidy = start({ layer, art: holder.firstChild, object: { id: o.id, title: o.title }, calm: calm.matches, signal: stop.signal }); }
+  catch (e) { console.warn('effect', o.effect, e); end(); return null; }
+  return end;
+}
+const stopEffect = () => { const end = endEffect; endEffect = null; end?.(); };
+
 /* ---------- opened ---------- */
 const box = $('open');
 
@@ -194,16 +228,22 @@ addEventListener('click', ev => {
 }, true);
 
 function show(o) {
-  screenChanged();
+  screenChanged(); stopEffect();
   box.replaceChildren();
   box.hidden = false; box.scrollTop = 0;
   box.setAttribute('aria-label', o.title);
-  const spread = make('div', 'spread'), big = make(o.quote ? 'div' : 'button', 'big');
+  const spread = make('div', 'spread'), big = make(o.quote || o.effect ? 'div' : 'button', 'big');
   big.append(art(o, true)); spread.append(big);
-  if (!o.quote) { big.setAttribute('aria-label', 'Look closer: ' + o.title); big.onclick = () => closer(o.id, o, o.ratio); }
-  if (o.text) {
+  if (!o.quote) { if (!o.effect) big.setAttribute('aria-label', 'Look closer: ' + o.title); big.onclick = ev => { if (!ev.target.closest('.play')) closer(o.id, o, o.ratio); }; }
+  if (o.label || o.text || o.reading) {
     const sheet = make('div', 'sheet', { tabindex: 0 });
-    sheet.innerHTML = o.text; spread.append(sheet);
+    if (o.label) { const l = make('div', 'label'); l.innerHTML = o.label; sheet.append(l); }
+    if (o.text) { const t = make('div', 'text'); t.innerHTML = o.text; sheet.append(t); }
+    if (o.reading) {
+      const r = make('div', 'reading'), h = make('h2'); h.textContent = 'Additional Reading';
+      r.innerHTML = o.reading; r.prepend(h); sheet.append(r);
+    }
+    spread.append(sheet);
   }
   if (o.sub) {
     const sub = make(o.subAlone ? 'button' : 'div', 'sub'), a = make('span', 'art');
@@ -216,6 +256,7 @@ function show(o) {
   box.append(spread, hand(o), shut);
   swipe(spread, () => go(o.dish));
   sizeOpen(o);
+  endEffect = run(o, 'open', big);
   box.focus({ preventScroll: true });
   if (fromRect && !calm.matches) {
     const b = big.getBoundingClientRect(), f = fromRect;
@@ -253,7 +294,7 @@ function sizeOpen(o) {
 function swipe(el, done) {
   let y0 = null, dy = 0;
   el.addEventListener('pointerdown', ev => {
-    if (ev.pointerType === 'mouse' || !ev.isPrimary || layout() === 'tall' || ev.target.closest('.long')) return;
+    if (ev.pointerType === 'mouse' || !ev.isPrimary || layout() === 'tall' || ev.target.closest('.long, .play')) return;
     y0 = ev.clientY; dy = 0;
   });
   el.addEventListener('pointermove', ev => {
@@ -404,6 +445,7 @@ function route() {
   for (const o of objects) o.el.classList.toggle('down', o.dish !== dish);
   if (now.obj) show(byId[now.obj]);
   else {
+    stopEffect();
     box.hidden = true; box.replaceChildren();
   }
   $('table').inert = !!now.obj;
@@ -412,3 +454,5 @@ function route() {
 addEventListener('hashchange', route);
 addEventListener('resize', () => { placeDishes(); placeDocs(); if (shutCloser) shutCloser(); if (now.obj) { sizeOpen(byId[now.obj]); $('hand').replaceWith(hand(byId[now.obj])); } });
 placeDocs(); route();
+for (const name of new Set(objects.map(o => o.effect).filter(Boolean)))        // a missing file is simply no effect
+  document.head.append(make('script', '', { src: `effects/${name}.js` }));
