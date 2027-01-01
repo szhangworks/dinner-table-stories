@@ -4,7 +4,7 @@
     python build.py --all   every note that has a picture, for looking at locally
 
 The notes are only read, never changed. Reaches the site: title, size, maker, date, source, Link,
-"Label", "Text", "Additional Reading", the pictures, and WHICH objects are connected.
+sub-label, "Label", "Text", "Additional Reading", the pictures, and WHICH objects are connected.
 Never reaches the site: the words after a connection, "My notes", any other section (such as "Image Effect"), %% comments %%.
 """
 import hashlib, html, json, math, re, sys
@@ -221,6 +221,8 @@ for name in chosen:
         art = cfg['subImages'].get(sub.name, {}).get('art')
         src = ART / art if art else sub
         o['sub'] = picture(src, sid + '-2', {'': 1400} | ({} if c.get('keepSubWithText') else sharp(src, sid + '-2', close)))
+        if props.get('sub-label'):
+            o['subLabel'] = inline(props['sub-label'])
         o['subAlone'] = not c.get('keepSubWithText')       # may it fill the screen without the text?
     if close:
         o['sharp'] = close

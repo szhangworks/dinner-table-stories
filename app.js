@@ -227,28 +227,42 @@ addEventListener('click', ev => {
   if ((!pressed && since < 900) || (ev.detail > 1 && since < 600)) { ev.stopPropagation(); ev.preventDefault(); }
 }, true);
 
+/* A picture with its label under it; without a label there is nothing, not even a gap */
+function under(pic, label) {
+  const t = make('div', 'thing'); t.append(pic);
+  if (label) { const l = make('div', 'label'); l.innerHTML = label; t.append(l); }
+  return t;
+}
+
+/* Additional reading: a note behind the paper.  Only its sticky tab shows; one tap pulls it out, another puts it back */
+function note(o) {
+  const n = make('div', 'note'), page = make('div', 'page'), tab = make('button', 'tab', { 'aria-label': 'More to read', 'aria-expanded': 'false' });
+  page.innerHTML = o.reading.replace(/<br>/g, '</p><p>');
+  const turn = () => tab.setAttribute('aria-expanded', n.classList.toggle('out'));
+  tab.onclick = turn;
+  page.onclick = ev => { if (!ev.target.closest('a')) turn(); };
+  n.append(page, tab);
+  return n;
+}
+
 function show(o) {
   screenChanged(); stopEffect();
   box.replaceChildren();
   box.hidden = false; box.scrollTop = 0;
   box.setAttribute('aria-label', o.title);
   const spread = make('div', 'spread'), big = make(o.quote || o.effect ? 'div' : 'button', 'big');
-  big.append(art(o, true)); spread.append(big);
+  big.append(art(o, true)); spread.append(under(big, o.label));
   if (!o.quote) { if (!o.effect) big.setAttribute('aria-label', 'Look closer: ' + o.title); big.onclick = ev => { if (!ev.target.closest('.play')) closer(o.id, o, o.ratio); }; }
-  if (o.label || o.text || o.reading) {
-    const sheet = make('div', 'sheet', { tabindex: 0 });
-    if (o.label) { const l = make('div', 'label'); l.innerHTML = o.label; sheet.append(l); }
-    if (o.text) { const t = make('div', 'text'); t.innerHTML = o.text; sheet.append(t); }
-    if (o.reading) {
-      const r = make('div', 'reading'), h = make('h2'); h.textContent = 'Additional Reading';
-      r.innerHTML = o.reading; r.prepend(h); sheet.append(r);
-    }
-    spread.append(sheet);
+  if (o.text || o.reading) {
+    const paper = make('div', 'paper'), sheet = make('div', 'sheet', { tabindex: 0 });
+    sheet.innerHTML = o.text || ''; paper.append(sheet);
+    if (o.reading) paper.append(note(o));
+    spread.append(paper);
   }
   if (o.sub) {
     const sub = make(o.subAlone ? 'button' : 'div', 'sub'), a = make('span', 'art');
     a.append(make('img', '', { src: `img/${o.id}-2.webp`, alt: 'Second picture: ' + o.title }));
-    sub.append(a); spread.append(sub);
+    sub.append(a); spread.append(under(sub, o.subLabel));
     if (o.subAlone) { sub.setAttribute('aria-label', 'Look closer: second picture'); sub.onclick = () => closer(o.id + '-2', o, o.sub); }
   }
   const shut = make('button', 'shut', { 'aria-label': 'Close' });
@@ -271,11 +285,11 @@ function sizeOpen(o) {
   const W = innerWidth, H = innerHeight, how = layout(), q = s => box.querySelector(s);
   box.classList.toggle('tall', how === 'tall');
   box.classList.toggle('upright', how === 'upright');
-  const set = (sel, ratio, w, h) => { const e = q(sel); if (e) { const s = fit(ratio, w, h); setSize(e, ...s); setSize(e.firstChild, ...s); } };
+  const set = (sel, ratio, w, h) => { const e = q(sel); if (e) { const s = fit(ratio, w, h); setSize(e, ...s); setSize(e.firstChild, ...s); e.parentNode.style.width = s[0] + 'px'; } };
   if (how === 'tall') {
     set('.big', o.ratio, W * .8, H * .56); set('.sub', o.sub, W * .86, H * .5);
   } else if (how === 'upright') {
-    set('.big', o.ratio, W * (o.sub ? .46 : .76), H * .42); set('.sub', o.sub, W * .36, H * .34);
+    set('.big', o.ratio, W * (o.sub ? .46 : .76), H * (o.label ? .385 : .42)); set('.sub', o.sub, W * .36, H * .34);
   } else {
     set('.big', o.ratio, W * (o.sub ? .25 : .34), H * .7);
     set('.sub', o.sub, W * (o.sub > 1 ? .24 : .15), H * .42);
@@ -287,6 +301,13 @@ function sizeOpen(o) {
     sheet.style.height = how === 'side' ? Math.min(w * 1.2, H * .71) + 'px' : 'auto';
     sheet.style.maxHeight = how === 'upright' ? H * .37 + 'px' : '';
     sheet.classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);
+    const n = q('.note');
+    q('.spread').style.paddingRight = '';
+    if (n) {                                                  // pulled to the right, or down on upright screens
+      const far = n.offsetWidth - 8, short = far + 48 - (W - sheet.getBoundingClientRect().right);
+      if (how === 'side' && short > 0) q('.spread').style.paddingRight = short * 2 + 'px';   // move everything left to make room
+      n.style.setProperty('--pull', how === 'side' ? far + 'px, 0' : `0, ${n.offsetHeight - 8}px`);
+    }
   }
 }
 
@@ -294,7 +315,7 @@ function sizeOpen(o) {
 function swipe(el, done) {
   let y0 = null, dy = 0;
   el.addEventListener('pointerdown', ev => {
-    if (ev.pointerType === 'mouse' || !ev.isPrimary || layout() === 'tall' || ev.target.closest('.long, .play')) return;
+    if (ev.pointerType === 'mouse' || !ev.isPrimary || layout() === 'tall' || ev.target.closest('.long, .play, .note')) return;
     y0 = ev.clientY; dy = 0;
   });
   el.addEventListener('pointermove', ev => {

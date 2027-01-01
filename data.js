@@ -257,7 +257,7 @@ window.TABLE = {
    "width": 310,
    "turn": -1,
    "ratio": 0.8646,
-   "sub": 0.898,
+   "sub": 0.8679,
    "subAlone": true,
    "sharp": [
     "dadou-in-chinese-painting"
